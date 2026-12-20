@@ -132,25 +132,32 @@ if(store.signOut){$('out').hidden=false;$('out').onclick=()=>store.signOut()}
 
 /* voice: the phone writes down the words, readSpeech finds the entry, and the normal form opens to check and save */
 if(store.voice){
-  const R=window.SpeechRecognition||window.webkitSpeechRecognition,EX={'en-GB':'Pumped 110 ml in 18 minutes','es-ES':'90 ml de fórmula a las cuatro y media'};let rec=null,lang=/^es/i.test(navigator.language)?'es-ES':'en-GB';
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition,EX={'en-GB':'Pumped 110 ml in 18 minutes','es-ES':'90 ml de fórmula a las cuatro y media'};let rec=null,quiet=0,lang=/^es/i.test(navigator.language)?'es-ES':'en-GB';
   try{lang=EX[localStorage.getItem('voice-lang')]?localStorage.getItem('voice-lang'):lang}catch{}
   const msg=t=>$('vmsg').textContent=t,keyboard='You can also tap the box and use the microphone on your keyboard.';
-  const look=on=>{$('vmic').setAttribute('aria-pressed',on);$('vmic').lastChild.textContent=on?'Listening, tap to stop':'Tap to speak';document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lang));$('vtext').lang=lang;$('vtext').placeholder=EX[lang]};
-  const stop=()=>{const r=rec;rec=null;if(r){r.onresult=r.onend=r.onerror=null;try{r.abort()}catch{}}look(false)};
+  const look=on=>{$('vmics').classList.toggle('on',on);document.querySelectorAll('[data-lang]').forEach(b=>{const me=on&&b.dataset.lang===lang,es=b.dataset.lang==='es-ES';b.setAttribute('aria-pressed',me);b.lastChild.textContent=me?(es?'Escuchando, toca para parar':'Listening, tap to stop'):es?'Habla español':'Speak English'});$('vtext').lang=lang;$('vtext').placeholder=EX[lang]};
+  const stop=()=>{clearTimeout(quiet);const r=rec;rec=null;if(r){r.onresult=r.onend=r.onerror=null;try{r.abort()}catch{}}look(false)};
   const use=()=>{const e=readSpeech($('vtext').value,Date.now());if(!e)return msg($('vtext').value.trim()?'I couldn’t find a feed or pumping in that. Change the words, or say it again.':'Say or type what happened first.');
     if(e.at>Date.now()+MIN)e.at=Date.now();stop();$('voice').close();const pump=e.mode==='pump';
+    if(e.start&&pump){if(timers.pump)return openPump();openS({t:'pump',s:e.at},{isNew:!e.timed,tb:true});touched=e.timed;$('err').textContent=e.timed?`Tap Start timer to count from ${hm(e.at)}.`:'Tap Start timer to begin.';$('err').hidden=false;return}
+    if(e.start&&!e.timed){combo=false;$('timer').showModal();return drawTimer()}
     openS({t:pump?'pump':'feed',k:e.mode==='bottle'?(e.kind||'formula'):pump?null:e.mode,b:e.kind,s:e.at,e:pump&&e.min?e.at+e.min*MIN:null},{isNew:!e.timed});
     ctx.kind=e.kind;const set=(i,v)=>$(i).value=v==null?'':Math.round(v);set('f-ml',e.mode==='bottle'||e.mode==='combo'?e.ml:null);
     if(pump){ctx.split=e.l!=null||e.r!=null?'lr':'total';set('f-pl',e.l);set('f-pr',e.r);set('f-pt',e.ml);set('f-min',e.min)}else{set('f-l',e.l);set('f-r',e.r)}
     fields();if(e.ask){$('err').textContent=e.ask;$('err').hidden=false}};
-  const listenNow=()=>{let final='';msg('');const r=rec=new R();r.lang=lang;r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
-    r.onresult=e=>{let t='';for(const x of e.results)t+=x[0].transcript+' ';$('vtext').value=t.trim();if(e.results[e.results.length-1].isFinal)final=t.trim()};
-    r.onerror=e=>{stop();msg(/not-allowed|service/.test(e.error)?'The microphone isn’t available here. '+keyboard:e.error==='no-speech'?'I didn’t hear anything. Tap to try again.':e.error==='network'?'Speech needs an internet connection. '+keyboard:'That didn’t work. '+keyboard)};
-    r.onend=()=>{rec=null;look(false);if(final)use();else if(!$('vtext').value)msg('I didn’t hear anything. Tap to try again.')};
-    try{r.start();look(true)}catch(x){console.error(x);stop();msg('That didn’t work. '+keyboard)}};
-  $('say').hidden=false;$('vmic').hidden=!R;$('say').onclick=()=>{if(!ready)return;$('vtext').value='';msg(R?'':'Tap the box and use the microphone on your keyboard.');look(false);$('voice').showModal();if(!R)$('vtext').focus()};
-  $('vmic').onclick=()=>{if(rec){try{rec.stop()}catch{stop()}}else{$('vtext').value='';listenNow()}};$('vgo').onclick=use;$('vclose').onclick=()=>$('voice').close();$('voice').onclose=stop;
-  document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{stop();lang=b.dataset.lang;try{localStorage.setItem('voice-lang',lang)}catch{}look(false)});
+  /* a pause ends one round of listening, so the next round starts by itself; silence after that means you are done */
+  let heard='';const add=(a,b)=>(a+' '+b).trim();
+  const done=()=>{stop();const t=$('vtext').value.trim();if(!t)return msg('I didn’t hear anything. Tap to try again.');if(speechUnfinished(t))return msg('That sounds unfinished. Tap your language to add the rest, or tap Continue.');use()};
+  const wait=()=>{clearTimeout(quiet);if(heard)quiet=setTimeout(done,speechUnfinished(heard)?8000:3500)};
+  const round=()=>{const r=rec=new R();let last='',fin=false;r.lang=lang;r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+    r.onresult=e=>{clearTimeout(quiet);last='';for(const x of e.results)last=add(last,x[0].transcript);fin=e.results[e.results.length-1].isFinal;$('vtext').value=add(heard,last)};
+    r.onerror=e=>{if(e.error==='no-speech'||e.error==='aborted')return;stop();msg(/not-allowed|service/.test(e.error)?'The microphone isn’t available here. '+keyboard:e.error==='network'?'Speech needs an internet connection. '+keyboard:'That didn’t work. '+keyboard)};
+    r.onend=()=>{if(rec!==r)return;if(!last)return done();heard=add(heard,last);$('vtext').value=heard;msg('Keep talking, or tap to finish.');wait();setTimeout(()=>{if(rec===r)try{round()}catch(x){console.error(x);done()}},150)};
+    r.start();look(true)};
+  const listenNow=()=>{heard=$('vtext').value.trim();msg('');try{round()}catch(x){console.error(x);stop();msg('That didn’t work. '+keyboard)}};
+  $('say').hidden=false;$('vmics').hidden=!R;$('say').onclick=()=>{if(!ready)return;$('vtext').value='';msg(R?'':'Tap the box and use the microphone on your keyboard.');look(false);$('voice').showModal();if(!R)$('vtext').focus()};
+  $('vgo').onclick=use;$('vclose').onclick=()=>$('voice').close();$('voice').onclose=stop;
+  document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{const l=b.dataset.lang;if(rec&&l===lang)return done();if(rec)$('vtext').value='';stop();lang=l;try{localStorage.setItem('voice-lang',lang)}catch{}listenNow()});
 }
 const say=m=>$('status').textContent=m?', '+m:'';
 function listen(){off&&off();off=store.watch(cutoff,d=>{days=d;ready=true;draw()},t=>{timers=t||{};if(!timers.feed&&$('timer').open&&ready&&timerWas)$('timer').close();timerWas=!!timers.feed;draw()},say)}

@@ -48,6 +48,7 @@ function readSpeech(text,now){
   const tok=[...s.matchAll(new RegExp(` (\\d+)(?: (${ML}|min\\w*))?(?= )| ${side}(?= )`,'g'))].map(x=>x[3]?{side:/^(l|i)/.test(x[3])?'l':'r'}:{n:+x[1],u:x[2]?(/^min/.test(x[2])?'min':'ml'):''});
   const sides=tok.filter(x=>x.side),first=tok.findIndex(x=>x.side),numFirst=tok.slice(0,first).some(x=>x.n!=null),L={l:null,r:null},want=pump?'ml':'min';
   if(sides.length)tok.forEach((x,i)=>{if(!x.side)return;const R=numFirst?tok.slice(0,i).reverse():tok.slice(i+1);for(const y of R){if(y.side)break;if(!y.used&&(y.u===want||!y.u)){y.used=true;L[x.side]=y.n;break}}});
+  const start=/ (start\w*|begin\w*|began|begun|empec\w*|empez\w*|empiez\w*|comenc\w*|comenz\w*|comienz\w*|inici\w*) /.test(s);
   const free=tok.filter(x=>x.n!=null&&!x.used),ml=free.find(x=>x.u==='ml')?.n??null,min=free.find(x=>x.u==='min')?.n??null,bare=free.find(x=>!x.u)?.n??null;
   const both=/ (both|each|ambos|ambas|cada|los dos|las dos|dos pechos) /.test(s.replace(/ 2 /g,' dos '));
   let r=null,ask='';
@@ -60,6 +61,10 @@ function readSpeech(text,now){
   if(!ask&&r.mode!=='pump'&&r.mode!=='breast'&&!r.kind)ask='Choose breast milk or formula.';
   const len=r.mode==='pump'?r.min||0:(r.l||0)+(r.r||0);
   if(!timed&&len){at=now-len*MIN;timed=true}
-  return{...r,ask,timed,at:at??now};
+  const none=r.ml==null&&r.l==null&&r.r==null&&r.min==null;
+  return{...r,ask,timed,at:at??now,start:start&&none&&(r.mode==='pump'||r.mode==='breast')};
 }
-if(typeof module!=='undefined')module.exports=readSpeech;
+/* true when a sentence stops halfway, as in "started to pump at" */
+function speechUnfinished(text){const w=text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f.,;!?]/g,'').trim().split(/\s+/).pop();
+  return/^(at|a|an|the|to|and|in|on|of|for|from|with|about|around|my|half|past|quarter|started|then|las?|los|el|de|del|en|y|con|por|para|hace|sobre|durante|desde|empece|un|una|me|al)$/.test(w)}
+if(typeof module!=='undefined')module.exports=Object.assign(readSpeech,{speechUnfinished});
