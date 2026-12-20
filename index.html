@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lecheman’s log</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1e2431" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1e2431" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lecheman’s log">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="gate" hidden></div>
+<div id="app">
+<header class="top"><div><h1 id="dayname">Today</h1><p><span id="date"></span><span id="status" role="status">Opening your log…</span></p></div><div class="nav"><button id="prev" aria-label="Day before"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3.5L6 10l6.5 6.5"/></svg></button><button id="next" aria-label="Day after"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 3.5L14 10l-6.5 6.5"/></svg></button></div></header>
+<main>
+<div id="panels"></div>
+<p id="hint" hidden>Tap an entry to edit or delete it.</p>
+<section class="card"><div id="lanes"></div><div class="hours"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></section>
+<section><div class="bar"><h2>Seven days</h2><span id="avgnote"></span></div><div class="card" id="week"></div>
+<div class="tools"><button id="csv" hidden>Download CSV</button><button id="imp" hidden>Import CSV</button><input type="file" id="impfile" accept=".csv,text/csv" hidden><button id="out" hidden>Sign out</button></div></section>
+</main>
+</div>
+<dialog id="menu" aria-labelledby="mt"><h2 id="mt">Add a feed</h2><button data-m="breast">Breastfeed<small>Timer, or enter the minutes</small></button><button data-m="bottle">Bottle feed<small>Breast milk or formula</small></button><button data-m="combo">Combo feed<small>Breast and bottle together</small></button></dialog>
+<dialog id="timer" class="full" aria-labelledby="tt"><div class="sh"><h2 id="tt">Breastfeeding</h2><button data-a="close" aria-label="Close, the timer keeps running"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button></div><div class="body"><div class="ring"><svg viewBox="0 0 250 250" aria-hidden="true"><circle cx="125" cy="125" r="112" fill="none" stroke="var(--well)" stroke-width="20"/><circle id="arc" cx="125" cy="125" r="112" fill="none" stroke="var(--feed)" stroke-width="20" pathLength="60" stroke-dasharray="0 60" transform="rotate(-90 125 125)"/></svg><div><p class="num" id="tclock">0:00</p><p id="tside" style="color:var(--soft);margin-top:6px">Tap a side to start</p></div></div><div class="two seg"><button data-a="side" data-s="l" aria-pressed="false">Left<small id="tl">0:00</small></button><button data-a="side" data-s="r" aria-pressed="false">Right<small id="tr">0:00</small></button></div><button class="plain" data-a="byhand" id="byhand">Enter minutes instead</button><button class="plain" data-a="discard" id="tdis">Discard timer</button><div class="gap"></div><button class="go" data-a="finish" id="tfin">Finish and save</button></div></dialog>
+<dialog id="sheet" class="full" aria-labelledby="st"><div class="sh"><h2 id="st">Bottle feed</h2><button id="sclose" aria-label="Close without saving"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button></div><form class="body" id="form" novalidate>
+<div class="two seg" data-for="bottle combo" role="group" aria-label="What is in the bottle"><button type="button" data-k="milk">Breast milk</button><button type="button" data-k="formula">Formula</button></div>
+<div class="step" data-for="bottle combo"><button type="button" data-d="-10" aria-label="10 ml less">−</button><label><input id="f-ml" type="number" inputmode="numeric" min="0" placeholder="0" aria-label="Amount in ml"><span>ml</span></label><button type="button" data-d="10" aria-label="10 ml more">+</button></div>
+<label class="r" data-for="breast combo"><span class="lab">Left side</span><input class="v" id="f-l" type="number" inputmode="numeric" min="0" placeholder="0">min</label>
+<label class="r" data-for="breast combo"><span class="lab">Right side</span><input class="v" id="f-r" type="number" inputmode="numeric" min="0" placeholder="0">min</label>
+<div class="two seg" data-for="pump" role="group" aria-label="How to enter the amount"><button type="button" data-p="lr">Left / Right</button><button type="button" data-p="total">Total</button></div>
+<div id="ptimer"><p class="num" id="pclock">0:00</p><button type="button" id="pgo">Start timer</button></div><div class="gap" data-for="pump"></div>
+<div class="r"><span class="lab">Started</span><span class="pick"><span id="daytext"></span><select id="f-day" aria-label="Day"></select></span><span class="pick"><span id="timetext"></span><input id="f-time" type="time" aria-label="Time"></span></div>
+<label class="r" data-for="pump"><span class="lab">Total time</span><input class="v" id="f-min" type="number" inputmode="numeric" min="0" placeholder="Add">min</label>
+<label class="r" data-for="pump" data-amt="total"><span class="lab">Total amount</span><input class="v" id="f-pt" type="number" inputmode="numeric" min="0" placeholder="Add">ml</label>
+<label class="r" data-for="pump" data-amt="lr"><span class="lab">Left amount</span><input class="v" id="f-pl" type="number" inputmode="numeric" min="0" placeholder="Add">ml</label>
+<label class="r" data-for="pump" data-amt="lr"><span class="lab">Right amount</span><input class="v" id="f-pr" type="number" inputmode="numeric" min="0" placeholder="Add">ml</label>
+<label class="r"><span class="lab">Note</span><input class="v note" id="f-note" maxlength="300" autocomplete="off" placeholder="Optional"></label>
+<p class="err" id="err" role="alert" hidden></p><button type="button" class="plain" id="del">Delete entry</button><div class="gap"></div><button class="go" id="save">Save feed</button></form></dialog>
+<div id="toast" role="status" hidden><span></span><button></button></div>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+/* Standalone app. With config.js filled in, entries sync through Firebase; until then they stay on this phone. */
+const C=window.BABYLOG_CONFIG||{},on=!!(C.apiKey&&C.projectId),$=i=>document.getElementById(i);
+async function saveFile(name,text){const f=new File([text],name,{type:'text/csv'});if(/iP(hone|ad|od)/.test(navigator.userAgent)&&navigator.canShare?.({files:[f]}))return navigator.share({files:[f]});const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+if(!on){
+  const K='babylog',load=()=>JSON.parse(localStorage.getItem(K)||'{}'),subs=new Set(),merge=(a,b)=>{for(const k in b){const v=b[k];if(v&&typeof v==='object'&&a[k]&&typeof a[k]==='object')merge(a[k],v);else a[k]=v}return a},D=()=>Object.fromEntries(Object.entries(load()).filter(([p])=>p.startsWith('days/')).map(([p,v])=>[p.slice(5),v.e||{}]));
+  startLog({async write(p,x){const s=load();s[p]=merge(s[p]||{},x);localStorage.setItem(K,JSON.stringify(s));subs.forEach(f=>f())},watch(_,d,t,say){const f=()=>{t(load()['state/timers']||{});d(D());say('this phone only')};subs.add(f);addEventListener('storage',f);f();return()=>{subs.delete(f);removeEventListener('storage',f)}},async allDays(){return D()},saveFile});
+}else{
+  const fb=await import('./firebase.js'),app=fb.initializeApp(C),auth=fb.initializeAuth(app,{persistence:[fb.indexedDBLocalPersistence,fb.browserLocalPersistence]}),db=fb.initializeFirestore(app,{localCache:fb.persistentLocalCache({tabManager:fb.persistentMultipleTabManager()})});
+  const ref=p=>fb.doc(db,'logs/main/'+p),days=fb.collection(db,'logs/main/days'),pack=q=>{const n={};q.docs.forEach(x=>n[x.id]=x.data().e||{});return n};
+  const store={/* resolves once stored on the phone; if offline, Firebase sends it later */
+    async write(p,x){let settled=false;const w=fb.setDoc(ref(p),x,{merge:true}).then(()=>{settled=true});w.catch(e=>{if(settled==='late')store.onLateError?.(e)});await Promise.race([w,new Promise(r=>setTimeout(r,1500))]);if(!settled)settled='late'},
+    watch(cut,d,t,say){const meta={includeMetadataChanges:true},err=e=>{console.error(e);say(/permission/.test(e.code)?'this account has no access':'disconnected, reopen the app')};
+      const a=fb.onSnapshot(fb.query(days,fb.where('d','>=',cut)),meta,q=>{if(q.metadata.fromCache&&q.empty&&navigator.onLine)return;d(pack(q));say(q.metadata.hasPendingWrites?'waiting to sync':q.metadata.fromCache?'offline':'')},err),b=fb.onSnapshot(ref('state/timers'),s=>t(s.data()||{}),err);return()=>{a();b()}},
+    async allDays(){return pack(await fb.getDocs(days))},saveFile,
+    async signOut(){await fb.signOut(auth);try{await fb.terminate(db);await fb.clearIndexedDbPersistence(db)}catch(e){console.error(e)}location.reload()}};
+  let started=false;const show=b=>{$('gate').hidden=!b;$('app').hidden=b};
+  $('gate').innerHTML='<h1>Lecheman’s log</h1><p>Sign in with the email and password set up for you.</p><form id="login"><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Password<input id="pw" type="password" autocomplete="current-password" required></label><p class="err" id="lerr" role="alert"></p><button class="go">Sign in</button></form><button class="plain" id="forgot">Forgot password</button>';
+  const le=e=>$('lerr').textContent=/invalid|wrong|not-found|missing/.test(e.code)?'That email or password isn’t right.':/network/.test(e.code)?'No connection. Try again when you’re online.':/too-many/.test(e.code)?'Too many tries. Wait a few minutes.':'Could not sign in ('+e.code+').';
+  $('login').onsubmit=async e=>{e.preventDefault();$('lerr').textContent='';try{await fb.signInWithEmailAndPassword(auth,$('email').value.trim(),$('pw').value);$('pw').value=''}catch(x){le(x)}};
+  $('forgot').onclick=async()=>{const m=$('email').value.trim();if(!m)return $('lerr').textContent='Type your email first.';try{await fb.sendPasswordResetEmail(auth,m);$('lerr').textContent='Check your email for a reset link.'}catch(x){le(x)}};
+  show(true);fb.onAuthStateChanged(auth,u=>{show(!u);if(u&&!started){started=true;startLog(store)}});
+}
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
