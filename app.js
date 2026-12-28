@@ -22,9 +22,10 @@ if(!on){
   const first=m=>{const w=(m||'').split('@')[0];if(!w.includes('+'))return'';const n=w.split('+').pop().replace(/[._\d-]+/g,' ').trim();return n?n[0].toUpperCase()+n.slice(1):''};
   show(true);fb.onAuthStateChanged(auth,u=>{show(!u);if(u&&!started){started=true;const fam='logs/'+u.uid+'/',kref=fb.doc(db,fam+'state/kids');
     store.kids={first:first(u.email),set:id=>{base=id==='main'?fam:fam+'kids/'+id+'/';days=fb.collection(db,base+'days')},watch:cb=>fb.onSnapshot(kref,s=>cb(s.data()?.list),console.error),save:list=>fb.setDoc(kref,{list},{merge:true})};
+    const pref=fb.doc(db,fam+'state/people');store.people={watch:cb=>fb.onSnapshot(pref,s=>cb(s.data()?.list),console.error),save:list=>fb.setDoc(pref,{list},{merge:true})};
     startLog(store)}});
 }
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(console.error);
 /* coming back after an hour or more loads the newest version, unless a form is open */
 const opened=Date.now();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&navigator.onLine&&Date.now()-opened>36e5&&!document.querySelector('dialog[open]'))location.reload()});
-const ver=document.createElement('p');ver.textContent='Version 20';ver.style.cssText='text-align:center;color:var(--soft);font-size:13px;margin-top:18px';$('app').append(ver);
+const ver=document.createElement('p');ver.textContent='Version 21';ver.style.cssText='text-align:center;color:var(--soft);font-size:13px;margin-top:18px';$('app').append(ver);

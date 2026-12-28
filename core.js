@@ -28,7 +28,7 @@ const value=e=>todo(e)||valueOf(e);
 const valueOf=e=>e.t==='pump'?(pumped(e)?Math.round(pumped(e))+' ml':dur(num(e.e)-e.s)):e.k==='breast'?mins(e)+' min':e.k==='combo'?mins(e)+' min, '+Math.round(num(e.ml))+' ml':Math.round(num(e.ml))+' ml';
 const extra=e=>[e.t==='feed'&&mins(e)?`Left ${num(e.l)}, right ${num(e.r)} min`:'',e.t==='pump'&&(num(e.l)||num(e.r))?`Left ${num(e.l)}, right ${num(e.r)} ml`:'',e.t==='pump'&&e.e?dur(e.e-e.s):'',e.note].filter(Boolean).map(esc).join('<br>');
 const stats=(L,k)=>{const D=L.filter(e=>key(e.s)===k),f=D.filter(e=>e.t==='feed'),p=D.filter(e=>e.t==='pump'),S=(x,g)=>Math.round(x.reduce((n,e)=>n+g(e),0));return{n:f.length,ml:S(f,e=>num(e.ml)),bm:S(f.filter(e=>(e.k==='combo'?e.b:e.k)==='milk'),e=>num(e.ml)),fo:S(f.filter(e=>(e.k==='combo'?e.b:e.k)==='formula'),e=>num(e.ml)),nm:S(f,mins),p:S(p,pumped),pn:p.length,f,ps:p}};
-const row=e=>`<button data-id="${esc(e.id)}"><time>${hm(e.s)}</time><span>${name(e)}${extra(e)?`<em>${extra(e)}</em>`:''}</span><b${todo(e)?' class="todo"':''}>${value(e)}</b></button>`;
+let byAv=()=>'';const row=e=>`<button data-id="${esc(e.id)}"><time>${hm(e.s)}</time><span>${byAv(e)}${name(e)}${extra(e)?`<em>${extra(e)}</em>`:''}</span><b${todo(e)?' class="todo"':''}>${value(e)}</b></button>`;
 const big=(v,u)=>`<p class="num">${v}${u?`<small> ${u}</small>`:''}</p>`;
 const nurse=(t,now)=>{const o={l:num(t.l),r:num(t.r)};if(t.side&&t.since)o[t.side]+=Math.max(0,now-t.since);return o};
 
@@ -109,12 +109,12 @@ function saveLabel(){const m=ctx.mode,v=i=>num($(i).value),ml=v('f-ml'),mi=v('f-
 $('form').addEventListener('input',()=>ctx&&saveLabel());
 function fields(){const m=ctx.mode;$('sheet').dataset.m=m;$('st').textContent=TITLE[m];document.querySelectorAll('[data-for]').forEach(x=>x.hidden=!x.dataset.for.split(' ').includes(m));document.querySelectorAll('[data-amt]').forEach(x=>x.hidden=m!=='pump'||x.dataset.amt!==ctx.split);document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===ctx.split));$('ptimer').hidden=!(m==='pump'&&ctx.tb);if(m==='pump'&&ctx.tb)pumpClock();document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===ctx.kind));$('del').hidden=!ctx.old;saveLabel();$('save').disabled=false;$('err').hidden=true;when()}
 function openS(e,c){const L=e.k==='milk'||e.k==='formula',pump=e.t==='pump',lastB=all().find(bottle),lp=c.old?e:all().find(x=>x.t==='pump'&&pumped(x)),n=v=>v==null?'':v,r=v=>v==null?'':Math.round(v);
-  ctx={...c,mode:pump?'pump':L?'bottle':e.k,kind:L?e.k:e.b||(c.old?null:lastB?.b||lastB?.k)||null,at:local(e.s),split:lp&&(lp.l!=null||lp.r!=null)?'lr':'total',o:{s:e.s,at:local(e.s),last:e.last||null,e:e.e||null}};touched=false;
+  ctx={...c,mode:pump?'pump':L?'bottle':e.k,kind:L?e.k:e.b||(c.old?null:lastB?.b||lastB?.k)||null,at:local(e.s),split:lp&&(lp.l!=null||lp.r!=null)?'lr':'total',o:{s:e.s,by:e.by||null,at:local(e.s),last:e.last||null,e:e.e||null}};touched=false;
   const v={'f-ml':pump?'':c.old?r(e.ml):r(lastB?.ml),'f-l':pump?'':n(e.l),'f-r':pump?'':n(e.r),'f-pl':pump?r(e.l):'','f-pr':pump?r(e.r):'','f-pt':pump&&e.l==null&&e.r==null?r(e.ml):'','f-min':pump&&e.e?Math.round((e.e-e.s)/MIN):'','f-note':n(e.note)};F.forEach(i=>$(i).value=v[i]);fields();$('sheet').showModal();$('sheet').scrollTop=0;document.activeElement?.blur?.()}
 $('sclose').onclick=()=>$('sheet').close();$('sheet').onclose=()=>ctx=null;$('f-day').onchange=()=>pick(false);$('f-time').oninput=()=>pick(true);$('f-time').onblur=()=>ctx&&when();
 $('form').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.k){ctx.kind=b.dataset.k;fields()}if(b.dataset.p){if(b.dataset.p==='total'&&$('f-pt').value===''&&(num($('f-pl').value)+num($('f-pr').value)))$('f-pt').value=num($('f-pl').value)+num($('f-pr').value);ctx.split=b.dataset.p;fields()}if(b.dataset.d){const i=$('f-ml');i.value=Math.max(0,(Math.round(num(i.value)/10)*10)+ +b.dataset.d);saveLabel()}};
 $('form').onsubmit=async ev=>{ev.preventDefault();if($('save').disabled)return;const bad=m=>{$('err').textContent=m;$('err').hidden=false;$('save').disabled=false;$('err').scrollIntoView({block:'nearest'})},c=ctx,m=c.mode,now=Date.now(),g=i=>$(i).value===''?null:+$(i).value;
-  if(!ready)return bad('Your log isn’t connected yet.');const s=c.isNew&&!touched?now:c.at===c.o.at?c.o.s:new Date(c.at).getTime(),x=entry({t:m==='pump'?'pump':'feed',s,note:$('f-note').value.trim()});
+  if(!ready)return bad('Your log isn’t connected yet.');const s=c.isNew&&!touched?now:c.at===c.o.at?c.o.s:new Date(c.at).getTime(),x=entry({t:m==='pump'?'pump':'feed',s,by:c.o.by||store.me?.()||null,note:$('f-note').value.trim()});
   if(s>now+MIN)return bad('The start time is in the future.');if(F.slice(0,7).some(i=>g(i)<0))return bad('Amounts can’t be negative.');
   if(m==='bottle'||m==='combo'){if(!c.kind)return bad('Choose breast milk or formula.');x.ml=g('f-ml')||null;if(m==='bottle')x.k=c.kind;else x.b=c.kind}
   if(m==='breast'||m==='combo'){x.k=m;x.l=g('f-l')||0;x.r=g('f-r')||0;if(x.l+x.r){x.e=s+(x.l+x.r)*MIN;x.last=c.o.last&&x[c.o.last]?c.o.last:x.r?'r':'l'}else x.l=x.r=null}
@@ -170,17 +170,40 @@ if(store.voice){
 const say=m=>$('status').textContent=m?', '+m:'';
 function listen(){off&&off();off=store.watch(cutoff,d=>{days=d;ready=true;draw()},t=>{timers=t||{};if(!timers.feed&&$('timer').open&&ready&&timerWas)$('timer').close();timerWas=!!timers.feed;draw()},say)}
 /* family: one login, a log per child; the first child keeps the family's original log */
-if(store.kids){const K=store.kids;let kids=[],kid='main';try{kid=localStorage.getItem('babylog-kid')||'main'}catch{}
-  const b=document.createElement('button');b.id='kid';b.className='baby';document.querySelector('.top h1').before(b);
-  const list=()=>kids.length?kids:[{id:'main',name:K.first||'My baby'}],nm=id=>list().find(k=>k.id===id)?.name||'';
-  const show=()=>{b.textContent=nm(kid)+' ▾';document.title=nm(kid)+'’s log';$('klist').innerHTML=list().map(k=>`<div class="kr"><input value="${esc(k.name)}" data-r="${esc(k.id)}" maxlength="40" aria-label="Name"><button data-o="${esc(k.id)}" class="${k.id===kid?'go':''}">${k.id===kid?'Showing':'Open'}</button></div>`).join('')};
+if(store.kids){const K=store.kids,P=store.people;let kids=[],kid='main',people=null,me=null,editing=false;try{kid=localStorage.getItem('babylog-kid')||'main';me=localStorage.getItem('babylog-me')}catch{}
+  /* pictures are cut to a small square on the phone and kept with the family's log */
+  const shrink=f=>new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const n=240,c=document.createElement('canvas'),w=i.naturalWidth,h=i.naturalHeight,m=Math.min(w,h);c.width=c.height=n;c.getContext('2d').drawImage(i,(w-m)/2,(h-m)/2,m,m,0,0,n,n);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))};i.onerror=()=>{URL.revokeObjectURL(u);no(new Error('pic'))};i.src=u});
+  const pick=()=>new Promise(ok=>{const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=async()=>{if(!f.files[0])return;try{ok(await shrink(f.files[0]))}catch{toast('That picture could not be opened. Try a JPEG or PNG.')}};f.click()});
+  const hue=t=>[...String(t)].reduce((a,c)=>a+c.charCodeAt(0),0)*47%360,av=(p,c='')=>p?.pic?`<img class="av ${c}" src="${esc(p.pic)}" alt="">`:`<span class="av ${c}" style="--h:${hue(p?.name||'?')}" aria-hidden="true">${esc((p?.name||'?').trim()[0]?.toUpperCase()||'?')}</span>`;
+  const top=document.createElement('div');top.className='fam';top.innerHTML='<button id="kid" class="baby"></button><button id="me" class="me"></button>';document.querySelector('.top').before(top);const b=$('kid'),mb=$('me');
+  const list=()=>kids.length?kids:[{id:'main',name:K.first||'My baby'}],kidOf=id=>list().find(k=>k.id===id)||list()[0],nm=id=>kidOf(id).name;
+  const show=()=>{const k=kidOf(kid);b.innerHTML=`${av(k,'big')}<span>${esc(k.name)} ▾</span>`;b.setAttribute('aria-label','Change child, now '+k.name);document.title=k.name+'’s log';
+    $('klist').innerHTML=list().map(k=>`<div class="kr"><button class="pic" data-p="${esc(k.id)}" aria-label="Change ${esc(k.name)}’s picture">${av(k)}<i>Photo</i></button><input value="${esc(k.name)}" data-r="${esc(k.id)}" maxlength="40" aria-label="Name"><button data-o="${esc(k.id)}" class="${k.id===kid?'go':''}">${k.id===kid?'Showing':'Open'}</button></div>`).join('')};
   const openKid=id=>{if(id===kid)return $('kids').close();kid=id;try{localStorage.setItem('babylog-kid',id)}catch{}K.set(id);days={};timers={};ready=false;sel=null;open.feed=open.pump=false;show();listen();draw();$('kids').close();scrollTo(0,0)};
-  const save=async l=>{try{await K.save(l)}catch(x){console.error(x);toast(why(x))}};
+  const save=async(S,l)=>{try{await S.save(l)}catch(x){console.error(x);toast(why(x))}};
   b.onclick=()=>{show();$('kids').showModal()};$('kclose').onclick=()=>$('kids').close();
-  $('klist').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o;if(o)openKid(o)};
-  $('klist').onchange=e=>{const i=e.target.dataset.r,v=e.target.value.trim();if(!i||!v)return show();save(list().map(k=>k.id===i?{...k,name:v}:k))};
-  $('kadd').onsubmit=async e=>{e.preventDefault();const v=$('kname').value.trim();if(!v)return;const id=uid();$('kname').value='';await save([...list(),{id,name:v}]);openKid(id)};
-  K.set(kid);K.watch(l=>{kids=Array.isArray(l)?l.filter(k=>k&&k.id&&k.name):[];if(!list().some(k=>k.id===kid))openKid('main');show()});show()}
+  $('klist').onclick=async e=>{const o=e.target.closest('[data-o]')?.dataset.o;if(o)return openKid(o);const p=e.target.closest('[data-p]')?.dataset.p;if(p){const pic=await pick();if(pic)save(K,list().map(k=>k.id===p?{...k,pic}:k))}};
+  $('klist').onchange=e=>{const i=e.target.dataset.r,v=e.target.value.trim();if(!i||!v)return show();save(K,list().map(k=>k.id===i?{...k,name:v}:k))};
+  $('kadd').onsubmit=async e=>{e.preventDefault();const v=$('kname').value.trim();if(!v)return;const id=uid();$('kname').value='';await save(K,[...list(),{id,name:v}]);openKid(id)};
+  K.set(kid);K.watch(l=>{kids=Array.isArray(l)?l.filter(k=>k&&k.id&&k.name):[];if(!list().some(k=>k.id===kid))openKid('main');show()});show();
+  /* who is logging: chosen once on each phone, changed by tapping the picture at the top */
+  const ppl=()=>people?.length?people:[{id:'mom',name:'Mom'},{id:'dad',name:'Dad'},{id:'c1',name:'Caregiver 1'}],who=id=>ppl().find(p=>p.id===id);
+  store.me=()=>who(me)?me:null;byAv=e=>{const p=e.by&&who(e.by);return p?av(p,'tiny'):''};
+  const drawWho=()=>{const p=who(me);mb.innerHTML=p?`${av(p)}<span>${esc(p.name)}</span>`:'<span>Who?</span>';mb.setAttribute('aria-label',p?'Logging as '+p.name+'. Change':'Choose who is logging');
+    $('wt').textContent=editing?'Edit people':'Who’s logging?';$('wedit').textContent=editing?'Done':'Edit people';$('who').classList.toggle('editing',editing);
+    $('wlist').innerHTML=ppl().map(p=>editing?`<div class="wp"><button class="pic" data-p="${esc(p.id)}" aria-label="Change ${esc(p.name)}’s picture">${av(p,'huge')}<i>Change photo</i></button><input value="${esc(p.name)}" data-r="${esc(p.id)}" maxlength="24" size="1" aria-label="Name"><button class="plain" data-x="${esc(p.id)}">Remove</button></div>`:`<button class="wp" data-w="${esc(p.id)}">${av(p,'huge')}<span>${esc(p.name)}</span></button>`).join('')+(editing?'<button class="wp add" id="wadd"><span class="av huge">+</span><span>Add a person</span></button>':'')};
+  const savePeople=l=>save(P,l);
+  const choose=id=>{me=id;try{localStorage.setItem('babylog-me',id)}catch{}drawWho();draw();$('who').close()};
+  mb.onclick=()=>{editing=false;drawWho();$('who').showModal()};
+  $('wedit').onclick=()=>{editing=!editing;drawWho()};
+  $('wlist').onclick=async e=>{const t=e.target.closest('button');if(!t)return;
+    if(t.dataset.w)return choose(t.dataset.w);
+    if(t.dataset.p){const pic=await pick();if(pic)savePeople(ppl().map(p=>p.id===t.dataset.p?{...p,pic}:p));return}
+    if(t.dataset.x){if(ppl().length<2)return toast('Keep at least one person.');const p=who(t.dataset.x);if(!confirm('Remove '+p.name+'? Entries they logged stay.'))return;savePeople(ppl().filter(q=>q.id!==p.id));if(me===p.id){me=null;try{localStorage.removeItem('babylog-me')}catch{}}return}
+    if(t.id==='wadd'){const id=uid();await savePeople([...ppl(),{id,name:'Caregiver '+(ppl().length)}]);setTimeout(()=>$('wlist').querySelector(`[data-r="${id}"]`)?.select(),50)}};
+  $('wlist').onchange=e=>{const i=e.target.dataset.r,v=e.target.value.trim();if(!i||!v)return drawWho();savePeople(ppl().map(p=>p.id===i?{...p,name:v}:p))};
+  $('who').addEventListener('cancel',e=>{if(!who(me))e.preventDefault()});
+  let asked=false;P.watch(l=>{people=Array.isArray(l)?l.filter(p=>p&&p.id&&p.name):null;if(!$('who').open||!document.activeElement?.dataset?.r)drawWho();draw();if(!asked&&!who(me)){asked=true;editing=false;drawWho();$('who').showModal()}})}
 let timerWas=false;draw();say('opening your log');listen();setInterval(tick,1000);setInterval(()=>{if(!document.hidden)draw()},MIN);document.addEventListener('visibilitychange',()=>document.hidden||draw());
 store.ui={get:()=>ctx?{ctx,touched,sel,v:Object.fromEntries(F.map(i=>[i,$(i).value]))}:{sel},set:d=>{if(d?.sel){sel=d.sel;draw()}if(d?.ctx){ctx=d.ctx;touched=d.touched;F.forEach(i=>$(i).value=d.v?.[i]??'');fields();$('sheet').showModal()}}};
 }
