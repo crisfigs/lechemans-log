@@ -27,13 +27,13 @@ if(!on){
   const mem={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
   /* a login is either a family, or a guest that a family invited: invites/{email} says which */
   function begin(u,inv){if(started)return;started=true;const uidF=inv?inv.family:u.uid,fam='logs/'+uidF+'/',kref=fb.doc(db,fam+'state/kids'),pref=fb.doc(db,fam+'state/people'),no=async()=>{};store.uid=u.uid;store.email=u.email;
-    if(inv){store.guest={name:inv.name,feeds:!!(inv.feeds||inv.care),care:!!inv.care,lang:mem.get('babylog-lang')||'en'};store.setLang=l=>{mem.set('babylog-lang',l);location.reload()}}
+    if(inv){store.guest={name:inv.name,feeds:!!(inv.feeds||inv.care),care:!!inv.care,pid:inv.pid||null,lang:mem.get('babylog-lang')||'en'};store.setLang=l=>{mem.set('babylog-lang',l);location.reload()}}
     const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
     store.kids={first:inv?'':first(u.email),set:id=>{base=id==='main'?fam:fam+'kids/'+id+'/';days=fb.collection(db,base+'days')},
       watch:cb=>fb.onSnapshot(kref,s=>{const x=s.data()||{};/* the family's time zone, so guests see the baby's hours */if(!inv&&!s.metadata.fromCache&&zone&&x.tz!==zone)fb.setDoc(kref,{tz:zone,...(inv||x.list?{}:{first:first(u.email)})},{merge:true}).catch(console.error);if(inv&&x.first)store.kids.first=x.first;cb(x.list,x.tz)},console.error),
       save:inv&&!inv.care?no:list=>fb.setDoc(kref,{list},{merge:true})};
-    store.people={watch:cb=>fb.onSnapshot(pref,s=>cb(s.data()?.list),console.error),save:inv?no:list=>fb.setDoc(pref,{list},{merge:true})};
-    if(!inv)store.invites={watch:(cb,err)=>fb.onSnapshot(fb.query(fb.collection(db,'invites'),fb.where('family','==',u.uid)),q=>cb(q.docs.map(x=>({...x.data(),id:x.id}))),err),save:(m,x)=>fb.setDoc(fb.doc(db,'invites/'+m),x)};
+    store.people={watch:cb=>fb.onSnapshot(pref,s=>cb(s.data()?.list,s.metadata.fromCache),console.error),save:inv?no:list=>fb.setDoc(pref,{list},{merge:true})};
+    if(!inv)store.invites={watch:(cb,err)=>fb.onSnapshot(fb.query(fb.collection(db,'invites'),fb.where('family','==',u.uid)),q=>cb(q.docs.map(x=>({...x.data(),id:x.id}))),err),save:(m,x)=>fb.setDoc(fb.doc(db,'invites/'+m),x),/* only what changed, so two phones never undo each other */patch:(m,x)=>fb.setDoc(fb.doc(db,'invites/'+m),{family:u.uid,...x},{merge:true})};
     const url=fb.doc(db,fam+'state/push'),phone=id=>fb.doc(db,fam+'push/'+id);
     store.push={family:uidF,token:()=>u.getIdToken(),watch:cb=>fb.onSnapshot(url,s=>cb(s.data()?.url),console.error),setUrl:x=>fb.setDoc(url,{url:x}),save:(id,x)=>settle(fb.setDoc(phone(id),x,{merge:true})),off:id=>fb.setDoc(phone(id),{on:false},{merge:true}),
       /* removing someone, or hiding feeds from them, also reaches their phones at once */
@@ -51,4 +51,4 @@ if(!on){
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(console.error);
 /* coming back after an hour or more loads the newest version, unless a form is open */
 const opened=Date.now();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&navigator.onLine&&Date.now()-opened>36e5&&!document.querySelector('dialog[open]'))location.reload()});
-const ver=document.createElement('p');ver.textContent='Version 28';ver.style.cssText='text-align:center;color:var(--soft);font-size:13px;margin-top:18px';$('app').append(ver);
+const ver=document.createElement('p');ver.textContent='Version 30';ver.style.cssText='text-align:center;color:var(--soft);font-size:13px;margin-top:18px';$('app').append(ver);
