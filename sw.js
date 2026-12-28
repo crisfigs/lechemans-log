@@ -1,5 +1,8 @@
 /* Lets the app open offline: newest copy when online, saved copy when not. */
-const V='babylog-26',F=['./','index.html','style.css','config.js','voice.js','core.js','app.js','firebase.js','figtree.woff2','sourceserif.woff2','manifest.webmanifest','icon-192.png'];
+const V='babylog-28',F=['./','index.html','style.css','config.js','voice.js','highlights.js','notify.js','core.js','app.js','firebase.js','figtree.woff2','sourceserif.woff2','manifest.webmanifest','icon-192.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('babylog-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;e.respondWith(fetch(e.request,{cache:'no-cache'}).then(r=>{if(r.ok){const c=r.clone();e.waitUntil(caches.open(V).then(x=>x.put(e.request,c)))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||(e.request.mode==='navigate'?caches.match('index.html'):Response.error()))))});
+/* notifications from the other phones */
+self.addEventListener('push',e=>{let m={};try{m=e.data.json()}catch{}e.waitUntil(self.registration.showNotification(m.title||'Lecheman’s log',{body:m.body||'',icon:'icon-192.png',data:{timeline:!!m.timeline}}))});
+self.addEventListener('notificationclick',e=>{e.notification.close();const t=e.notification.data?.timeline;e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(L=>{const c=L[0];if(!c)return self.clients.openWindow(t?'./#highlights':'./');if(t)c.postMessage('highlights');return c.focus()}))});
