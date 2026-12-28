@@ -169,6 +169,18 @@ if(store.voice){
 }
 const say=m=>$('status').textContent=m?', '+m:'';
 function listen(){off&&off();off=store.watch(cutoff,d=>{days=d;ready=true;draw()},t=>{timers=t||{};if(!timers.feed&&$('timer').open&&ready&&timerWas)$('timer').close();timerWas=!!timers.feed;draw()},say)}
+/* family: one login, a log per child; the first child keeps the family's original log */
+if(store.kids){const K=store.kids;let kids=[],kid='main';try{kid=localStorage.getItem('babylog-kid')||'main'}catch{}
+  const b=document.createElement('button');b.id='kid';b.className='baby';document.querySelector('.top h1').before(b);
+  const list=()=>kids.length?kids:[{id:'main',name:K.first||'My baby'}],nm=id=>list().find(k=>k.id===id)?.name||'';
+  const show=()=>{b.textContent=nm(kid)+' ▾';document.title=nm(kid)+'’s log';$('klist').innerHTML=list().map(k=>`<div class="kr"><input value="${esc(k.name)}" data-r="${esc(k.id)}" maxlength="40" aria-label="Name"><button data-o="${esc(k.id)}" class="${k.id===kid?'go':''}">${k.id===kid?'Showing':'Open'}</button></div>`).join('')};
+  const openKid=id=>{if(id===kid)return $('kids').close();kid=id;try{localStorage.setItem('babylog-kid',id)}catch{}K.set(id);days={};timers={};ready=false;sel=null;open.feed=open.pump=false;show();listen();draw();$('kids').close();scrollTo(0,0)};
+  const save=async l=>{try{await K.save(l)}catch(x){console.error(x);toast(why(x))}};
+  b.onclick=()=>{show();$('kids').showModal()};$('kclose').onclick=()=>$('kids').close();
+  $('klist').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o;if(o)openKid(o)};
+  $('klist').onchange=e=>{const i=e.target.dataset.r,v=e.target.value.trim();if(!i||!v)return show();save(list().map(k=>k.id===i?{...k,name:v}:k))};
+  $('kadd').onsubmit=async e=>{e.preventDefault();const v=$('kname').value.trim();if(!v)return;const id=uid();$('kname').value='';await save([...list(),{id,name:v}]);openKid(id)};
+  K.set(kid);K.watch(l=>{kids=Array.isArray(l)?l.filter(k=>k&&k.id&&k.name):[];if(!list().some(k=>k.id===kid))openKid('main');show()});show()}
 let timerWas=false;draw();say('opening your log');listen();setInterval(tick,1000);setInterval(()=>{if(!document.hidden)draw()},MIN);document.addEventListener('visibilitychange',()=>document.hidden||draw());
 store.ui={get:()=>ctx?{ctx,touched,sel,v:Object.fromEntries(F.map(i=>[i,$(i).value]))}:{sel},set:d=>{if(d?.sel){sel=d.sel;draw()}if(d?.ctx){ctx=d.ctx;touched=d.touched;F.forEach(i=>$(i).value=d.v?.[i]??'');fields();$('sheet').showModal()}}};
 }
