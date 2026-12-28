@@ -28,4 +28,4 @@ if(!on){
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(console.error);
 /* coming back after an hour or more loads the newest version, unless a form is open */
 const opened=Date.now();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&navigator.onLine&&Date.now()-opened>36e5&&!document.querySelector('dialog[open]'))location.reload()});
-const ver=document.createElement('p');ver.textContent='Version 21';ver.style.cssText='text-align:center;color:var(--soft);font-size:13px;margin-top:18px';$('app').append(ver);
+const ver=document.createElement('p');ver.textContent='Version 26';ver.style.cssText='text-align:center;color:var(--soft);font-size:13px;margin-top:18px';$('app').append(ver);
