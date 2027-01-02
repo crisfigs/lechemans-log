@@ -66,7 +66,90 @@ function bottles(Z,N,m){const c=i=>i===N?'t':'';
 function drawWeek(){const A=all(),t=today(),K=[...Array(7)].map((_,i)=>shift(cur(),i-6)),Z=K.map(k=>stats(A,k)),full=Z.filter((z,i)=>K[i]!==t&&z.n+z.pn>0),N=K.length-1;
   $('avgnote').textContent=full.length?(tr(K[N]===t?'Averages leave out today':'Daily averages')):'';
   $('week').innerHTML=[['feed','Number of feeds','',z=>z.n],['feed','Bottles',' ml',z=>z.ml],['feed','Breastfeeding',' min',z=>z.nm],['pump','Pumped',' ml',z=>z.p]].map(([c,n,u,g])=>{const V=Z.map(g),m=Math.max(1,...V),v=full.reduce((x,z)=>x+g(z),0)/(full.length||1);return`<div class="wk" style="--c:var(--${c})"><header>${tr(n)}${full.length?`<span><b>${u?Math.round(v):Math.round(v*10)/10}${u}</b> ${tr('a day')}</span>`:''}</header>${n==='Bottles'?bottles(Z,N,m):`<div class="cols">${V.map((x,i)=>`<div class="${i===N?'t':''}">${x||'–'}${u?`<small>${x?u.trim():'&nbsp;'}</small>`:''}<i class="${x?'':'z'}" style="height:${x/m*52}px"></i></div>`).join('')}</div>`}</div>`}).join('')+`<div class="cols" style="margin:0">${K.map((k,i)=>`<span class="${i===N?'t':''}">${fmt(k,{weekday:'short'})}</span>`).join('')}</div>`}
-const draw=()=>{const id=document.activeElement?.id;drawPanels();drawDay();drawWeek();HL?.draw();store.onCare?.();if(id&&$(id)&&$(id)!==document.activeElement&&$('app').contains($(id)))$(id).focus({preventScroll:true});if($('timer').open)drawTimer()};
+/* history: longer graphs, trends and the time between feeds and pumping sessions */
+let span=28;const HM=ms=>{const m=Math.round(ms/MIN);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'};
+const gaps=(L,t)=>{const S=L.filter(e=>e.t===t).map(e=>e.s).sort((a,b)=>a-b),G=[];for(let i=1;i<S.length;i++){const g=S[i]-S[i-1];if(g>0&&g<=12*60*MIN)G.push({k:key(S[i]),g})}return G};
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+function chart(K,S,o){const n=K.length,W=320,H=110,bw=W/n,m=Math.max(1,...S.map(z=>z.reduce((a,b)=>a+(b||0),0))),y=v=>H-v/m*(H-8),t=today();
+  const bars=S.map((z,i)=>{let top=H;return z.map((v,j)=>{if(!v)return'';const h=v/m*(H-8);top-=h;return`<rect x="${i*bw+bw*.15}" y="${top}" width="${bw*.7}" height="${h}" rx="${Math.min(3,bw*.3)}" fill="${o.c[j]}" opacity="${K[i]===t?.45:1}"/>`}).join('')}).join('');
+  const tot=S.map(z=>z.reduce((a,b)=>a+(b||0),0)),R=K.map((k,i)=>{const w=tot.slice(Math.max(0,i-6),i+1).filter((v,j,a)=>K[Math.max(0,i-6)+j]!==t);return i<3||!w.length?null:avg(w)});
+  const line=R.map((v,i)=>v==null?'':`${i*bw+bw/2},${y(v)}`).filter(Boolean).join(' ');
+  const lab=[0,Math.floor((n-1)/2),n-1].filter((v,i,a)=>a.indexOf(v)===i).map(i=>`<span style="left:${(i+.5)/n*100}%">${fmt(K[i],{day:'numeric',month:'short'})}</span>`).join('');
+  return`<div class="hc"><header>${o.n}<span>${o.v}</span></header><div class="hy"><b>${o.f(m)}</b><b>0</b></div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(o.n)}, daily">${bars}${n>=7&&line.includes(' ')?`<polyline points="${line}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity=".75"/>`:''}</svg><div class="hx">${lab}</div></div>`}
+
+/* today hour by hour, added up, next to yesterday and the average of the 7 days before today */
+let hmode='ml';const HMS={ml:['Bottles',' ml',z=>z.ml],nm:['Breastfeeding',' min',z=>z.nm],n:['Feeds','',z=>z.n],p:['Pumped',' ml',z=>z.p]};
+function byHour(A){const t=today(),[nm,u,g]=HMS[hmode],now=Date.now(),at=(k,h)=>g(stats(A.filter(e=>e.s<day0(k)+h*36e5),k)),H=[...Array(25)].map((_,h)=>h),
+  y=shift(t,-1),P=[...Array(7)].map((_,i)=>shift(t,-1-i)).filter(k=>g(stats(A,k))>0),hn=Math.min(24,(now-day0(t))/36e5),
+  T=H.filter(h=>h<=Math.ceil(hn)).map(h=>[Math.min(h,hn),at(t,Math.min(h,hn))]),Y=g(stats(A,y))>0?H.map(h=>[h,at(y,h)]):null,V=P.length?H.map(h=>[h,P.reduce((a,k)=>a+at(k,h),0)/P.length]):null;
+  const m=Math.max(1,...T.map(p=>p[1]),...(Y||[]).map(p=>p[1]),...(V||[]).map(p=>p[1])),W=320,Hh=140,X=h=>h/24*W,Yv=v=>Hh-v/m*(Hh-8),pl=(L,c,d='',w=2.5)=>L?`<polyline points="${L.map(([h,v])=>X(h)+','+Yv(v)).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" ${d} stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`:'';
+  const r=v=>u?Math.round(v):Math.round(v*10)/10,nowV=T.length?T[T.length-1][1]:0,yN=Y?at(y,hn):null,vN=V?P.reduce((a,k)=>a+at(k,hn),0)/P.length:null,col=hmode==='p'?'var(--pump)':hmode==='nm'?'var(--nurse)':'var(--feed)';
+  return`<h3>Today hour by hour</h3><p class="khint">Added up through the day. Compare where today is with yesterday and with the average of the last ${P.length||7} days at the same hour.</p>
+  <div class="two seg hseg hm" role="group" aria-label="What to show">${Object.entries(HMS).map(([k,[n]])=>`<button type="button" data-hm="${k}" aria-pressed="${k===hmode}">${n}</button>`).join('')}</div>
+  <div class="hc"><div class="now3"><span><i style="background:${col}"></i>Today<b>${r(nowV)}${u}</b></span>${Y?`<span><i class="dash"></i>Yesterday<b>${r(yN)}${u}</b></span>`:''}${V?`<span><i style="background:var(--soft)"></i>Average<b>${r(vN)}${u}</b></span>`:''}</div><p class="khint" style="margin:0 0 10px">By ${hm(now)}${Y||V?'':' · no earlier days yet'}</p>
+  <div class="hy" style="top:auto;bottom:28px;height:140px"><b>${r(m)}${u}</b><b>0</b></div><svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" style="height:140px" role="img" aria-label="${nm} today, yesterday and average, by hour">${[6,12,18].map(h=>`<line x1="${X(h)}" x2="${X(h)}" y1="0" y2="${Hh}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>`).join('')}${pl(V,'var(--soft)')}${pl(Y,'var(--ink)','stroke-dasharray="5 5"',2)}${pl(T,col,'',3.5)}</svg>
+  <div class="hx">${['0:00','6:00','12:00','18:00','24:00'].map((l,i)=>`<span style="left:${i*25}%">${l}</span>`).join('')}</div></div>`}
+function drawHist(){if(!$('hist').open)return;const A=all(),t=today(),first=A.length?key(Math.min(...A.map(e=>e.s))):t,len=span?Math.min(span,Math.round((day0(t)-day0(first))/864e5)+1):Math.round((day0(t)-day0(first))/864e5)+1,K=[...Array(Math.max(1,len))].map((_,i)=>shift(t,i-len+1)),Z=K.map(k=>stats(A,k)),done=K.map((k,i)=>[k,Z[i]]).filter(([k,z])=>k!==t&&z.n+z.pn>0);
+  document.querySelectorAll('[data-span]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.span===span));
+  const inK=new Set(K),gf=gaps(A,'feed').filter(g=>inK.has(g.k)),gp=gaps(A,'pump').filter(g=>inK.has(g.k)),gday=(G,k)=>{const x=G.filter(g=>g.k===k).map(g=>g.g);return x.length?avg(x)/36e5:0};
+  const big=(n,G)=>{const x=G.map(g=>g.g);return`<div class="gap1"><span>${n}</span><b>${x.length?HM(avg(x)):'–'}</b><small>${x.length?'Longest '+HM(Math.max(...x)):'Not enough entries yet'}</small></div>`};
+  const dv=(g,d=0)=>{const x=done.map(([k,z])=>g(z));return x.length?(d?Math.round(avg(x)*10)/10:Math.round(avg(x))):'–'};
+  const hv=v=>{let h=Math.floor(v),m=Math.round((v-h)*60);if(m===60){h++;m=0}return h+':'+String(m).padStart(2,'0')+' h'};
+  $('hbody').innerHTML=`<h3>Time between</h3><p class="khint">From the start of one to the start of the next, over the days shown. Gaps over 12 hours are left out.</p><div class="gaps">${big('Between feeds',gf)}${big('Between pumping',gp)}</div>
+  ${byHour(A)}
+  <h3>Every day</h3><p class="khint">The line is the 7-day average. Today’s bar is lighter because the day isn’t over.</p>
+  ${chart(K,Z.map(z=>[z.n]),{n:'Feeds',v:dv(z=>z.n,1)+' a day',c:['var(--feed)'],f:m=>m})}
+  ${chart(K,Z.map(z=>[z.bm,z.fo,z.ml-z.bm-z.fo]),{n:'Bottles',v:dv(z=>z.ml)+' ml a day',c:['var(--feed)','var(--fo)','var(--soft)'],f:m=>m+' ml'})}
+  <p class="keys hk"><span><i class="bm"></i>Breast milk</span><span><i class="fo"></i>Formula</span></p>
+  ${chart(K,Z.map(z=>[z.nm]),{n:'Breastfeeding',v:dv(z=>z.nm)+' min a day',c:['var(--nurse)'],f:m=>m+' min'})}
+  ${chart(K,K.map(k=>[gday(gf,k)]),{n:'Time between feeds',v:gf.length?HM(avg(gf.map(g=>g.g))):'–',c:['var(--feed)'],f:hv})}
+  ${chart(K,Z.map(z=>[z.p]),{n:'Pumped',v:dv(z=>z.p)+' ml a day',c:['var(--pump)'],f:m=>m+' ml'})}
+  ${chart(K,Z.map(z=>[z.pn]),{n:'Pumping sessions',v:dv(z=>z.pn,1)+' a day',c:['var(--pump)'],f:m=>m})}
+  ${chart(K,K.map(k=>[gday(gp,k)]),{n:'Time between pumping',v:gp.length?HM(avg(gp.map(g=>g.g))):'–',c:['var(--pump)'],f:hv})}`}
+$('histbtn').onclick=()=>{$('hist').showModal();if(cutoff>'2000-01-01'){cutoff='2000-01-01';listen()}drawHist();$('hbody').scrollTop=0};$('hclose').onclick=()=>$('hist').close();
+document.querySelectorAll('[data-span]').forEach(b=>b.onclick=()=>{span=+b.dataset.span;drawHist()});$('hbody').onclick=e=>{const k=e.target.closest('[data-hm]')?.dataset.hm;if(k){hmode=k;drawHist()}};
+/* trends: a list of measures; tap one to see it as a calendar or a graph */
+let tn=7,tm=null,tv='cal';
+const TC={breast:'var(--nurse)',milk:'var(--feed)',formula:'var(--fo)',combo:'#e7a39b',l:'var(--nurse)',r:'#6f8fcf',t:'#a9c0ea',pump:'var(--pump)'};
+const bk=e=>e.k==='combo'?e.b:e.k,bfm=e=>{const l=+e.l||0,r=+e.r||0;return l||r?{l,r}:e.e&&e.k==='breast'?{t:(e.e-e.s)/MIN}:{}};
+const TM=[
+  {g:'Feeding',id:'feeds',n:'Feed sessions',u:'sessions',d:1,segs:[['breast','Breastfeed'],['milk','Bottle, breast milk'],['formula','Bottle, formula'],['combo','Combo']],v:e=>e.t==='feed'&&e.k?{[e.k]:1}:null},
+  {g:'Feeding',id:'ml',n:'Bottle amount',u:'ml',segs:[['milk','Breast milk'],['formula','Formula']],v:e=>e.t==='feed'&&+e.ml>0&&(bk(e)==='milk'||bk(e)==='formula')?{[bk(e)]:+e.ml}:null},
+  {g:'Feeding',id:'bf',n:'Breastfeeding time',u:'min',segs:[['l','Left'],['r','Right'],['t','Not split']],v:e=>e.t==='feed'&&(e.k==='breast'||e.k==='combo')?bfm(e):null,dur:1},
+  {g:'Feeding',id:'fgap',n:'Time between feeds',u:'gap',t:'feed',segs:[['milk','Time between']]},
+  {g:'Pumping',id:'pn',n:'Pumping sessions',u:'sessions',d:1,segs:[['pump','Sessions']],v:e=>e.t==='pump'?{pump:1}:null,dur:1},
+  {g:'Pumping',id:'pml',n:'Pumped amount',u:'ml',segs:[['pump','Pumped']],v:e=>e.t==='pump'&&+e.ml>0?{pump:+e.ml}:null},
+  {g:'Pumping',id:'pgap',n:'Time between pumps',u:'gap',t:'pump',segs:[['pump','Time between']]}];
+const tfmt=(m,v)=>v==null||Number.isNaN(v)?'–':m.u==='gap'?(x=>Math.floor(x/60)+' h '+String(x%60).padStart(2,'0'))(Math.round(v/MIN)):m.d?String(Math.round(v*10)/10).replace(/\.0$/,''):Math.round(v)+' '+m.u;
+function tdays(n,back=0){return[...Array(n)].map((_,i)=>shift(today(),-back-n+1+i))}
+function tcalc(m,K){const A=all(),S=new Set(K);if(m.u==='gap'){const G=gaps(A,m.t).filter(g=>S.has(g.k));return{avg:G.length?avg(G.map(g=>g.g)):null,seg:{},day:k=>{const x=G.filter(g=>g.k===k).map(g=>g.g);return x.length?{[m.segs[0][0]]:avg(x)}:{}}}}
+  const E=A.filter(e=>S.has(key(e.s))&&m.v(e)),seg={},tot=E.reduce((a,e)=>{const o=m.v(e);for(const s in o){seg[s]=(seg[s]||0)+o[s];a+=o[s]}return a},0);for(const s in seg)seg[s]/=K.length;
+  return{avg:E.length||A.some(e=>S.has(key(e.s)))?tot/K.length:null,seg,day:k=>{const o={};A.filter(e=>key(e.s)===k&&m.v(e)).forEach(e=>{const v=m.v(e);for(const s in v)o[s]=(o[s]||0)+v[s]});return o}}}
+function tbv(m,a,b){if(a==null||b==null)return'';const d=a-b,pct=b?Math.abs(d)/b*100:(a?100:0);if(pct<5)return`<span class="tbd same" title="About the same as before">≈</span>`;return`<span class="tbd">${d>0?'↑':'↓'} ${m.u==='gap'?(Math.abs(d)<36e5?Math.round(Math.abs(d)/MIN)+' min':tfmt(m,Math.abs(d))):tfmt({...m,u:m.d?'':m.u},Math.abs(d)).trim()}</span>`}
+function tbadge(m){return tbv(m,tcalc(m,tdays(tn,1)).avg,tcalc(m,tdays(tn,1+tn)).avg)}
+const tunit=m=>m.u==='sessions'?(m.id==='feeds'?'feeds':'sessions'):m.u,tday=()=>tn===1?'':' a day';
+function ttot(m,r){const p=tcalc(m,tdays(tn,1+tn)).avg;return`<div class="tsg ttl"><span><i></i>${m.u==='gap'?'Average':'Total'}<b>${m.u==='gap'?tfmt(m,r.avg):m.d?tfmt(m,r.avg)+'<small>'+tunit(m)+tday()+'</small>':tfmt(m,r.avg)+'<small>'+tday()+'</small>'}</b>${p!=null&&r.avg!=null?tbv(m,r.avg,p)||'<span class="tbd none"></span>':'<span class="tbd none"></span>'}</span></div>`}
+function tsegs(m,r){const p=tcalc(m,tdays(tn,1+tn)),has=p.avg!=null;return`<div class="tsg">${m.segs.filter(([s])=>r.seg[s]||p.seg[s]).map(([s,n])=>`<span><i style="background:${TC[s]}"></i>${tr(n)}<b>${m.d?String(Math.round((r.seg[s]||0)*10)/10).replace(/\.0$/,'')+' '+(s==='combo'||s==='breast'||s==='milk'||s==='formula'?'':'')+'<small>'+tunit(m)+tday()+'</small>':tfmt(m,r.seg[s]||0)+'<small>'+tday()+'</small>'}</b>${has?tbv(m,r.seg[s]||0,p.seg[s]||0)||'<span class="tbd none"></span>':''}</span>`).join('')}</div>`}
+function tchange(m){const a=tcalc(m,tdays(tn,1)).avg,b=tcalc(m,tdays(tn,1+tn)).avg;if(a==null||b==null)return'Not enough earlier days to compare yet.';const pct=b?(a-b)/b*100:100,w=tn===1?'the day before':'the previous '+tn+' days';if(Math.abs(pct)<5)return'About the same as '+w+'.';return(m.u==='gap'?(pct>0?'Longer':'Shorter')+' than '+w:(pct>0?(m.d?'More':'More'):(m.d?'Fewer':'Less'))+' than '+w)+' ('+(pct>0?'+':'')+Math.round(pct)+'%).'}
+function drawTrend(){if(!$('trend').open)return;document.querySelectorAll('[data-tn]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.tn===tn));
+  const K=tdays(tn,1),lab=tn===1?'yesterday':'a day, last '+tn+' days';
+  if(!tm){$('tt2').textContent=tr('Trends');$('tback').hidden=true;let g='';$('tbody').innerHTML=TM.map(m=>{const r=tcalc(m,K),head=m.g!==g?`<h3 class="tg ${m.g==='Pumping'?'p':''}">${tr(m.g)}</h3>`:'';g=m.g;const segs=m.u==='gap'||m.segs.length<2?'':tsegs(m,r);
+      return head+`<button class="tcard" data-tm="${m.id}"><span class="tn">${tr(m.n)}</span><span class="tchev">›</span>${ttot(m,r)}${segs}</button>`}).join('')+`<p class="khint">Numbers are averages per day over full days, ending yesterday. The arrow boxes show the change from the ${tn===1?'day':tn+' days'} before that, in the same unit; ≈ means about the same. Time between is from the start of one to the start of the next; gaps over 12 hours are left out.</p>`;return}
+  const m=TM.find(x=>x.id===tm),r=tcalc(m,K),D=[...K,today()];$('tt2').textContent=tr(m.n);$('tback').hidden=false;
+  const head=`<div class="tbig"><b>${tfmt(m,r.avg)}${m.d?' '+tunit(m):''}</b><span>${m.u==='gap'?'on average':(tn===1?'':'a day')+(m.segs.length>1?' in total':'')}${tn===1?', yesterday':', last '+tn+' days'}</span></div><div class="two seg tvs" role="group" aria-label="View"><button type="button" data-tv="cal" aria-pressed="${tv==='cal'}">Calendar</button><button type="button" data-tv="graph" aria-pressed="${tv==='graph'}">Graph</button></div>`;
+  const cols=`<div class="tcol" style="grid-template-columns:40px repeat(${D.length},1fr)"><span></span>${D.map(k=>`<span class="${k===today()?'td':''}"><small>${fmt(k,{weekday:'short'}).slice(0,2)}</small>${+k.slice(8)}</span>`).join('')}</div>`;
+  let body='';
+  if(tv==='cal'){const A=all(),S=new Set(D),E=m.u==='gap'?A.filter(e=>e.t===m.t&&S.has(key(e.s))):A.filter(e=>S.has(key(e.s))&&m.v(e)),n=D.length;
+    const mk=E.map(e=>{const di=D.indexOf(key(e.s)),st=(e.s-day0(key(e.s)))/MIN,du=!m.dur?0:e.e?Math.max(0,(e.e-e.s)/MIN):(+e.l||0)+(+e.r||0),o=m.u==='gap'?null:m.v(e),s=m.u==='gap'?(m.t==='pump'?'pump':bk(e)||e.k||'milk'):Object.keys(o)[0];return`<i style="left:calc(${di}/${n}*100% + 100%/${n}*.18);width:calc(100%/${n}*.64);top:${st/1440*100}%;height:max(5px,${du/1440*100}%);background:${e.k==='combo'&&!m.dur?TC.combo:TC[s]||TC[e.k]||'var(--feed)'}"></i>`}).join('');
+    body=`${cols}<div class="tcal"><div class="thr">${[0,3,6,9,12,15,18,21,24].map(h=>`<span style="top:${h/24*100}%">${String(h).padStart(2,'0')}</span>`).join('')}</div><div class="tgrid"><b class="night" style="top:0;height:${7/24*100}%"></b><b class="night" style="top:${19/24*100}%;height:${5/24*100}%"></b>${[3,6,9,12,15,18,21].map(h=>`<u style="top:${h/24*100}%"></u>`).join('')}<b class="tdc" style="left:${(n-1)/n*100}%;width:${100/n}%"></b>${mk}</div></div>`}
+  else{const V=D.map(k=>r.day(k)),T=V.map(o=>Object.values(o).reduce((a,b)=>a+b,0)),mx=Math.max(1,...T,r.avg||0)*1.1,n=D.length;
+    body=`${cols}<div class="tgr"><div class="thr">${[1,.5,0].map(f=>`<span style="top:${(1-f)*100}%">${m.u==='gap'?Math.round(mx*f/36e5*10)/10+' h':Math.round(mx*f)}</span>`).join('')}</div><div class="tgrid">${[.5].map(f=>`<u style="top:${(1-f)*100}%"></u>`).join('')}${V.map((o,i)=>{let b=0;return m.segs.map(([s])=>{const v=o[s]||0;if(!v)return'';const h=v/mx*100,x=`<i style="left:calc(${i}/${n}*100% + 100%/${n}*.16);width:calc(100%/${n}*.68);bottom:${b}%;height:${h}%;top:auto;background:${TC[s]};opacity:${D[i]===today()?.45:1}"></i>`;b+=h;return x}).join('')}).join('')}${r.avg!=null?`<s style="bottom:${r.avg/mx*100}%"><em>AVG</em></s>`:''}</div></div>`}
+  const key_=m.u==='gap'||m.segs.length<2?'':tsegs(m,r).replace('class="tsg"','class="tsg tk"');
+  $('tbody').innerHTML=head+body+key_+`<p class="tchg">${tbadge(m)} ${tchange(m)}</p><p class="khint">The last column is today, which isn’t counted in the averages.</p>`}
+$('trendbtn').onclick=()=>{tm=null;$('trend').showModal();if(cutoff>'2000-01-01'){cutoff='2000-01-01';listen()}drawTrend()};$('tclose').onclick=()=>$('trend').close();
+$('tback').onclick=()=>{tm=null;drawTrend()};document.querySelectorAll('[data-tn]').forEach(b=>b.onclick=()=>{tn=+b.dataset.tn;drawTrend()});
+$('tbody').onclick=e=>{const a=e.target.closest('[data-tm]'),v=e.target.closest('[data-tv]');if(a){tm=a.dataset.tm;drawTrend();$('trend').scrollTop=0}else if(v){tv=v.dataset.tv;drawTrend()}};
+const draw=()=>{const id=document.activeElement?.id;drawPanels();drawDay();drawWeek();drawHist();drawTrend();HL?.draw();store.onCare?.();if(id&&$(id)&&$(id)!==document.activeElement&&$('app').contains($(id)))$(id).focus({preventScroll:true});if($('timer').open)drawTimer()};
 function tick(){const now=Date.now(),tf=timers.feed,tp=timers.pump;document.querySelectorAll('[data-ago]').forEach(x=>{const v=ago(+x.dataset.ago);if(x.textContent!==v)x.textContent=v});
   document.querySelectorAll('[data-c]').forEach(x=>{if(x.dataset.c==='feed'&&tf){const o=nurse(tf,now);x.textContent=clock(o.l+o.r)}else if(tp)x.textContent=clock((num(tp.end)||now)-num(tp.s))});if(ctx?.tb)pumpClock();
   if(tf){const o=nurse(tf,now);document.querySelectorAll('[data-side]').forEach(x=>x.textContent=clock(o[x.dataset.side]))}
